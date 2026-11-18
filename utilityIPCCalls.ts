@@ -98,9 +98,16 @@ export async function probeExitNodeLatencies(
 // --- public / VPN IP address lookup ---
 //
 // Done here in the main process (Node https) rather than with fetch() in the
-// renderer: no CORS for the file:// origin, and `agent: false` forces a fresh
-// TCP connection per lookup. A pooled keep-alive connection opened before the
+// renderer: no CORS for the file:// origin, and a throwaway agent forces a
+// fresh TCP connection per lookup. A pooled keep-alive connection opened before the
 // tunnel came up would otherwise keep reporting the pre-VPN address.
+//
+// Through a belnet exit a TCP connect takes ~0.4-0.7s and a full HTTPS reply
+// ~2s. Node 20+ "happy eyeballs" (autoSelectFamily) abandons each address
+// after 250ms, so every attempt over the tunnel failed (AggregateError /
+// "timed out"); it is turned off for these lookups. The free geo-IP services
+// also rate-limit or block busy exit IPs (HTTP 429 / 403), so they are asked
+// in parallel and an IP-only service is the last resort.
 
 type IpLookup = {
   ip?: string;
@@ -156,7 +163,16 @@ const IP_PROVIDERS: Array<IpProvider> = [
   }
 ];
 
-const IP_LOOKUP_TIMEOUT_MS = 5000;
+// last resort when every geo provider failed: the IP only, no country
+const IP_ONLY_PROVIDER: IpProvider = {
+  url: 'https://api.ipify.org/?format=json',
+  parse: (json) => (json && asText(json.ip) ? { ip: asText(json.ip) } : undefined)
+};
+
+// geo providers in parallel, then the IP-only one:
+// 6s + 4s stays under the renderer's 12s fetchIpAddress timeout
+const GEO_LOOKUP_TIMEOUT_MS = 6000;
+const IP_ONLY_LOOKUP_TIMEOUT_MS = 4000;
 const IP_LOOKUP_MAX_BODY_BYTES = 64 * 1024;
 
 const getJson = (url: string, timeoutMs: number): Promise<any> =>
@@ -164,7 +180,15 @@ const getJson = (url: string, timeoutMs: number): Promise<any> =>
     const req = https.get(
       url,
       {
-        agent: false,
+        // a throwaway agent per lookup: a fresh TCP connection every time, as
+        // with `agent: false`, plus the connect options
+        agent: new https.Agent({
+          keepAlive: false,
+          // IPv4 only, so the public and VPN addresses compare like for like
+          family: 4,
+          // no 250ms-per-address cut-off: belnet connects take longer
+          autoSelectFamily: false
+        }),
         timeout: timeoutMs,
         headers: {
           Accept: 'application/json',
@@ -201,44 +225,77 @@ const getJson = (url: string, timeoutMs: number): Promise<any> =>
     req.on('error', reject);
   });
 
+/** Readable failure text, including each inner error of an AggregateError. */
+const describeLookupError = (e: any): string =>
+  Array.isArray(e?.errors) && e.errors.length
+    ? e.errors.map((inner: any) => inner?.message || inner?.code).join('; ')
+    : e?.message || e?.code || String(e);
+
+/** One provider: its parsed answer, or an error naming the provider. */
+const lookupIp = async (
+  provider: IpProvider,
+  timeoutMs: number
+): Promise<{ found: IpLookup; url: string }> => {
+  let json: any;
+  try {
+    json = await getJson(provider.url, timeoutMs);
+  } catch (e) {
+    throw new Error(`${provider.url}: ${describeLookupError(e)}`);
+  }
+  const found = provider.parse(json);
+  if (!found?.ip || !net.isIP(found.ip)) {
+    throw new Error(`${provider.url}: returned no ip`);
+  }
+  return { found, url: provider.url };
+};
+
 /**
  * IPC: looks up the address this machine currently appears from on the
  * internet. Before connecting that is the public IP; once the exit is mapped
  * all traffic leaves through the exit node, so the same lookup returns the
  * VPN IP -- and the country it reports is the exit node's country, which is
  * how a custom exit node (one not in the published list) gets a location.
- * Tries each provider in turn.
+ * The geo providers are asked in parallel and the first good answer wins;
+ * if all of them fail, an IP-only provider is tried (no country then).
  * The latitude / longitude of the public IP (looked up while disconnected) is
  * the device location used to pick the nearest exit node.
  * Replies with JSON `{ ip, country?, countryCode?, latitude?, longitude?,
- * provider }` or `{ error }`.
+ * provider }` or `{ error }`, the error listing every provider's failure.
  */
 export async function fetchIpAddress(jobId: string): Promise<void> {
-  let reply: Record<string, string | number> = { error: 'no provider answered' };
-  for (const provider of IP_PROVIDERS) {
+  let reply: Record<string, string | number>;
+  let geoFailure = '';
+  try {
+    let answer: { found: IpLookup; url: string };
     try {
-      const found = provider.parse(
-        await getJson(provider.url, IP_LOOKUP_TIMEOUT_MS)
+      answer = await Promise.any(
+        IP_PROVIDERS.map((provider) =>
+          lookupIp(provider, GEO_LOOKUP_TIMEOUT_MS)
+        )
       );
-      if (found?.ip && net.isIP(found.ip)) {
-        reply = { ip: found.ip, provider: provider.url };
-        if (found.country) {
-          reply.country = found.country;
-        }
-        if (found.countryCode) {
-          reply.countryCode = found.countryCode;
-        }
-        if (found.latitude !== undefined && found.longitude !== undefined) {
-          reply.latitude = found.latitude;
-          reply.longitude = found.longitude;
-        }
-        break;
-      }
-      reply = { error: `${provider.url} returned no ip` };
-    } catch (e: any) {
-      console.info(`fetchIpAddress: ${provider.url} failed:`, e?.message || e);
-      reply = { error: `${provider.url}: ${e?.message || e}` };
+    } catch (geoError) {
+      geoFailure = describeLookupError(geoError);
+      console.info('fetchIpAddress: geo providers failed:', geoFailure);
+      answer = await lookupIp(IP_ONLY_PROVIDER, IP_ONLY_LOOKUP_TIMEOUT_MS);
     }
+    const { found, url } = answer;
+    reply = { ip: found.ip as string, provider: url };
+    if (found.country) {
+      reply.country = found.country;
+    }
+    if (found.countryCode) {
+      reply.countryCode = found.countryCode;
+    }
+    if (found.latitude !== undefined && found.longitude !== undefined) {
+      reply.latitude = found.latitude;
+      reply.longitude = found.longitude;
+    }
+  } catch (e: any) {
+    const failure = [geoFailure, describeLookupError(e)]
+      .filter(Boolean)
+      .join('; ');
+    console.info('fetchIpAddress failed:', failure);
+    reply = { error: failure || 'no provider answered' };
   }
   const event = takeEventByJobId(jobId);
   event?.sender.send(`${IPC_CHANNEL_KEY}-done`, jobId, null, JSON.stringify(reply));

@@ -21,5 +21,22 @@ export type StatusErrorTypeSet = 'error-start-stop' | 'error-add-exit';
 
 export type StatusErrorType = StatusErrorTypeSet | undefined;
 
+/**
+ * Direction: Renderer -> Main
+ * User settings (theme, auto-connect) are kept by the main process in
+ * electron-store (settings.json in the userData folder), not in the
+ * renderer's localStorage: Chromium writes localStorage to disk lazily, and on
+ * Windows the values were lost across restarts.
+ * GET is synchronous (ipcRenderer.sendSync) so the redux store starts with
+ * the saved values; SET is fire-and-forget.
+ */
+export const IPC_SETTINGS_GET = 'settings-get';
+export const IPC_SETTINGS_SET = 'settings-set';
+
+export type PersistedSettings = {
+  theme?: 'light' | 'dark';
+  autoConnect?: boolean;
+};
+
 export const DEBUG_IPC_CALLS = true;
 export const DEBUG_IPC_CALLS_GET_STATUS = false;

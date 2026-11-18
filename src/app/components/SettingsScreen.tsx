@@ -5,6 +5,7 @@ import {
   closeSettingsScreen,
   openAbout,
   persistAutoConnect,
+  persistTheme,
   selectAutoConnect,
   selectedTheme,
   setAutoConnect,
@@ -282,7 +283,11 @@ export const SettingsScreen = (): JSX.Element => {
           <Switch
             on={themeType === 'dark'}
             label="Dark theme"
-            onChange={(on) => dispatch(setTheme(on ? 'dark' : 'light'))}
+            onChange={(on) => {
+              const next = on ? 'dark' : 'light';
+              persistTheme(next);
+              dispatch(setTheme(next));
+            }}
           />
         </Row>
 

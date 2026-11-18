@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { app, BrowserWindow, screen, Tray, dialog } from 'electron';
+import { app, BrowserWindow, screen, Tray, dialog, session } from 'electron';
 import { initializeIpcNodeSide, logLineToAppSide } from './ipcNode';
 import { doStopBelnetProcess } from './belnetProcessManager';
 import { closeRpcConnection } from './belnetRpcCall';
@@ -8,6 +8,11 @@ import  { autoUpdater } from "electron-updater";
 
 import { markShouldQuit, shouldQuit } from './windowState';
 import ElectronStore from 'electron-store';
+import { initializeSettingsIpc } from './settingsStore';
+
+// before any window exists: the renderer reads the settings synchronously
+// while its redux store is created
+initializeSettingsIpc();
 
 const UPDATE_CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000; // 6 hours
 let updateInterval: NodeJS.Timeout | null = null;
@@ -148,6 +153,9 @@ app.on('before-quit', () => {
   if (tray) {
     tray.destroy();
   }
+  // localStorage still holds the cached public IP, device location and exit
+  // aliases: write it to disk now instead of whenever Chromium gets to it
+  session.defaultSession.flushStorageData();
   markShouldQuit();
 });
 

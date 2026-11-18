@@ -1,5 +1,6 @@
 import { createSlice, PayloadAction } from '@reduxjs/toolkit';
 import { RootState } from '../app/store';
+import { readSetting, saveSetting } from './persistedSettings';
 
 export type TabIndex = 0 | 1 | 2;
 
@@ -21,27 +22,23 @@ export type GeneralInfosState = {
   autoConnect: boolean;
 };
 
-const AUTO_CONNECT_STORAGE_KEY = 'belnet-gui.autoConnect';
+// Settings are saved by the main process (see persistedSettings.ts); the
+// reducers stay pure and callers persist alongside the dispatch.
+const readAutoConnect = (): boolean => readSetting('autoConnect') === true;
 
-const readAutoConnect = (): boolean => {
-  try {
-    return window.localStorage.getItem(AUTO_CONNECT_STORAGE_KEY) === 'true';
-  } catch (e) {
-    return false;
-  }
-};
+export const persistAutoConnect = (enabled: boolean): void =>
+  saveSetting('autoConnect', enabled);
 
-export const persistAutoConnect = (enabled: boolean): void => {
-  try {
-    window.localStorage.setItem(AUTO_CONNECT_STORAGE_KEY, String(enabled));
-  } catch (e) {
-    // storage unavailable: the setting only lasts this session
-  }
-};
+// dark unless the user chose light
+const readTheme = (): ThemeType =>
+  readSetting('theme') === 'light' ? 'light' : 'dark';
+
+export const persistTheme = (theme: ThemeType): void =>
+  saveSetting('theme', theme);
 
 const initialGeneralInfosState: GeneralInfosState = {
   tabSelected: 0,
-  theme: 'dark',
+  theme: readTheme(),
   changeNodeScreenOpen: false,
   settingsScreenOpen: false,
   aboutOpen: false,

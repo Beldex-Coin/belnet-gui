@@ -25,7 +25,8 @@ const IPC_TIMEOUT_BY_FN: Record<string, number> = {
   // Must stay below the main-process JOB_TTL_MS or the reply gets swept
   // before it lands.
   addExit: 20000,
-  // two providers tried in turn, 5s each in the main process
+  // geo providers in parallel (6s), then an IP-only provider (4s), in the
+  // main process
   fetchIpAddress: 12000
 };
 
