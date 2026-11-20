@@ -28,12 +28,10 @@ module.exports = (env, argv) => {
           use: ['style-loader', 'css-loader']
         },
         {
+          // webpack 5 asset modules instead of the deprecated file-loader,
+          // whose MD4 file-name hash fails on Node 17+ (OpenSSL 3)
           test: /\.(png|jpe?g|gif|woff2|woff|ttf|svg|eot)$/i,
-          use: [
-            {
-              loader: 'file-loader'
-            }
-          ]
+          type: 'asset/resource'
         }
       ]
     },

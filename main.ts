@@ -1,10 +1,10 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { app, BrowserWindow, screen, Tray, dialog, session } from 'electron';
+import { app, BrowserWindow, screen, Tray, session } from 'electron';
 import { initializeIpcNodeSide, logLineToAppSide } from './ipcNode';
 import { doStopBelnetProcess } from './belnetProcessManager';
 import { closeRpcConnection } from './belnetRpcCall';
 import { createTrayIcon } from './trayIcon';
-import  { autoUpdater } from "electron-updater";
+import { startAutoUpdate } from './autoUpdate';
 
 import { markShouldQuit, shouldQuit } from './windowState';
 import ElectronStore from 'electron-store';
@@ -14,9 +14,6 @@ import { initializeSettingsIpc } from './settingsStore';
 // while its redux store is created
 initializeSettingsIpc();
 
-const UPDATE_CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000; // 6 hours
-let updateInterval: NodeJS.Timeout | null = null;
-let updateDialogShown = false;
 let store: ElectronStore | undefined;
 const configScreenIndex = 'SCREEN_INDEX';
 
@@ -193,62 +190,9 @@ app.on('web-contents-created', (createEvent, contents) => {
      contents.setWindowOpenHandler(() => ({ action: 'deny' }));
 });
 
-const checkForUpdatesSilently = () => {
-  autoUpdater.checkForUpdates().catch((e) => {
-    // a failed update check must never bother the user
-    console.info('checkForUpdates failed:', e);
-  });
-};
-
-const stopUpdateChecks = () => {
-  if (updateInterval) {
-    clearInterval(updateInterval);
-    updateInterval = null;
-  }
-};
-
 app.on('ready', () => {
   createWindow();
-  // silent check on startup and then periodically; users are only
-  // notified when an update actually exists.
-  checkForUpdatesSilently();
-  updateInterval = setInterval(checkForUpdatesSilently, UPDATE_CHECK_INTERVAL_MS);
+  // update checks, download and the restart prompt: see autoUpdate.ts
+  startAutoUpdate();
 });
-
-autoUpdater.on('update-available', () => {
-  if (updateDialogShown) {
-    return;
-  }
-  updateDialogShown = true;
-  stopUpdateChecks();
-  void dialog.showMessageBox({
-    type: 'info',
-    buttons: ['Ok'],
-    title: 'Update Available',
-    message: 'A new Belnet GUI version is available.',
-    detail: 'The update download has started in the background.'
-  });
-});
-
-autoUpdater.on('update-downloaded', () => {
-  stopUpdateChecks();
-  // ask instead of force-restarting the app under the user
-  void dialog
-    .showMessageBox({
-      type: 'info',
-      buttons: ['Restart now', 'Later'],
-      defaultId: 0,
-      cancelId: 1,
-      title: 'Update Ready',
-      message: 'The update has been downloaded.',
-      detail: 'Restart Belnet GUI to apply it.'
-    })
-    .then(({ response }) => {
-      if (response === 0) {
-        autoUpdater.quitAndInstall();
-      }
-    });
-});
-
-// update-not-available: intentionally silent.
 //app.allowRendererProcessReuse = true;

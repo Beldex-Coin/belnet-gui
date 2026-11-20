@@ -21,7 +21,8 @@
     "compile": "yarn compile:electron && yarn compile:react",
     "pack": "rimraf -f dist release && yarn compile && electron-builder --dir",
     "dist": "rimraf -f dist release && yarn compile ",
-    "win32": "rimraf -f dist release && yarn compile && electron-builder --windows portable",
+    "win32": "rimraf -f dist release && yarn compile && electron-builder --windows portable --publish=never",
+    "win": "rimraf -f dist release && yarn compile && electron-builder --windows nsis --publish=never",
     "deb": "rimraf -f dist release && yarn compile && electron-builder --linux deb --publish=never",
     "appImage": "rimraf -f dist release && yarn compile && electron-builder --linux appImage --publish=never",
     "appImageFromPack": "electron-builder  --prepackaged ./release/linux-unpacked --linux appImage --publish=never",
@@ -33,7 +34,7 @@
     "publish": [
       {
         "provider": "github",
-        "owner": "Beldex",
+        "owner": "Beldex-Coin",
         "repo": "belnet-gui"
       }
     ],
@@ -49,15 +50,22 @@
     },
     "win": {
       "target": [
+        "nsis",
         "portable"
-      ]
+      ],
+      "requestedExecutionLevel": "requireAdministrator"
     },
     "portable": {
       "artifactName": "BELNET-GUI_portable.exe",
       "requestExecutionLevel": "admin"
     },
     "nsis": {
-      "include": "build-scripts/nsis-installer.nsh"
+      "include": "build-scripts/nsis-installer.nsh",
+      "artifactName": "Belnet-GUI-Setup-${version}.${ext}",
+      "oneClick": false,
+      "perMachine": true,
+      "allowToChangeInstallationDirectory": true,
+      "runAfterFinish": true
     },
     "linux": {
       "target": [
@@ -90,6 +98,7 @@
     "@types/react-redux": "^7.1.16",
     "@types/styled-components": "^5.1.22",
     "@types/victory": "^33.1.4",
+    "@typescript-eslint/eslint-plugin": "^4.33.0",
     "@typescript-eslint/parser": "^4.15.1",
     "babel-loader": "^8.2.2",
     "concurrently": "^7.0.0",
@@ -101,7 +110,6 @@
     "eslint-config-prettier": "^7.2.0",
     "eslint-plugin-prettier": "^3.3.1",
     "eslint-plugin-react-hooks": "^4.2.0",
-    "file-loader": "^6.2.0",
     "html-webpack-plugin": "^5.1.0",
     "prettier": "^2.2.1",
     "rimraf": "^3.0.2",

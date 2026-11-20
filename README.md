@@ -19,8 +19,8 @@ The renderer polls the daemon status (`llarp.get_status`) every 2 seconds throug
 
 ## Requirements
 
-- Node 16.13.0 (see `.nvmrc` — use [nvm](https://github.com/nvm-sh/nvm) or [asdf](https://github.com/asdf-vm/asdf))
-- yarn
+- Node 24.22.1 or later (see `.nvmrc` — use [nvm](https://github.com/nvm-sh/nvm) or [asdf](https://github.com/asdf-vm/asdf)); older Node lines lack the CVE-2026-111497 (Brotli) fix
+- Yarn 4 via Corepack (`corepack enable`; the version is pinned in `package.json` → `packageManager`)
 - git
 - wine (only for Windows builds from Linux)
 - a local belnet daemon (the GUI can start/stop it for you)
@@ -30,7 +30,9 @@ The renderer polls the daemon status (`llarp.get_status`) every 2 seconds throug
 ```bash
 git clone https://github.com/Beldex-Coin/belnet-gui
 cd belnet-gui
-yarn install --frozen-lockfile
+nvm use
+corepack enable
+yarn install --immutable
 yarn dev          # dev build with hot reload (renderer on port 4000)
 ```
 

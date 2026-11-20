@@ -455,18 +455,23 @@ export const ExitPanel = (): JSX.Element => {
       const cachedList = getCachedList();
       if (cachedList) {
         const cached = getCachedLatencies();
+        // pick before setMenuList: outside a React event handler each
+        // setState re-renders synchronously and runs the deviceLocation /
+        // menuList effect below, which would pick (and log) a second time --
+        // possibly a different node, as ties are broken at random
+        autoSelectNode(cachedList, cached);
         setMenuList(cachedList);
         setLatencyByName(cached);
-        autoSelectNode(cachedList, cached);
         return;
       }
     }
 
     try {
       const { list, latencies } = await loadExitNodeGroups();
+      // pick first, see above
+      autoSelectNode(list, latencies);
       setMenuList(list);
       setLatencyByName(latencies);
-      autoSelectNode(list, latencies);
     } catch (e) {
       console.info('could not load the exit node list', e);
       setListError(true);
