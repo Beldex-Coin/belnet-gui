@@ -6,6 +6,8 @@ import { PowerButtonIcon } from './PowerButtonIcon';
 const StyledSpinner = styled.svg`
   position: absolute;
   top: 215px;
+  /* drawn over the button: let clicks through, a click cancels connecting */
+  pointer-events: none;
   webkit-animation:spin 5s linear infinite;
   -moz-animation:spin 5s linear infinite;
   animation:spin 5s linear infinite;

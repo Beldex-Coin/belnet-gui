@@ -1,9 +1,6 @@
 import { DefaultTheme } from 'styled-components';
-import DesktopMapLight from '../../images/Desktop_map_white.svg';
-import DesktopMapDark from '../../images/Desktop_map_dark.svg';
 
 export const darkTheme = {
-  backgroundImage: `url(${DesktopMapDark})`,
   backgroundColor: 'linear-gradient(rgb(35, 35, 45) 45%, rgb(31, 31, 42), rgb(30, 30, 40), rgb(29,29,39), rgb(28,28,38))',
   backgroundOpacity: 'rgba(24, 24, 33, 0)',
   labelKeyColor: '#747484',
@@ -34,7 +31,6 @@ export const darkTheme = {
 };
 
 export const lightTheme: DefaultTheme = {
-  backgroundImage: `url(${DesktopMapLight})`,
   backgroundColor: '#f0f0f0',
   backgroundOpacity: 'rgba(235, 235, 235, 0)',
   labelKeyColor: '#707080',

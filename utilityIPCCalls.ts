@@ -318,7 +318,9 @@ export function minimizeToTray(jobId: string, type: string): void {
     }
   }
 
-  if (tray) {
+  // closeApp() quits, and before-quit destroys the tray: updating its menu
+  // then threw "Tray is destroyed"
+  if (tray && !tray.isDestroyed()) {
     (tray as any).updateContextMenu();
   }
   const event = takeEventByJobId(jobId);

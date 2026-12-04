@@ -22,13 +22,22 @@ const IPC_TIMEOUT_BY_FN: Record<string, number> = {
   // for a BNS name that is LookupNameAsync over the network, then
   // EnsurePathToService (5s), then auth. Observed BNS swaps regularly
   // exceeded 12s, producing false timeouts on swaps that had succeeded.
+  // Exits that are slow to build a path answer much later still: "could not
+  // find exit" after 26s, and after ~77s, were seen. The UI stays
+  // "connecting" until this answer, so wait for it rather than guess.
   // Must stay below the main-process JOB_TTL_MS or the reply gets swept
   // before it lands.
-  addExit: 20000,
+  addExit: 90000,
   // geo providers in parallel (6s), then an IP-only provider (4s), in the
   // main process
   fetchIpAddress: 12000
 };
+
+// How long a timed-out job waits for a late reply before it is dropped. The
+// main process stops answering after its JOB_TTL_MS (120s) anyway.
+const LATE_REPLY_GRACE_MS = 60000;
+// Late replies worth showing in the app log: why an exit change failed.
+const LATE_REPLY_LOGGED_FNS = ['addExit', 'deleteExit'];
 
 const channelsFromRendererToMainToMake = {
   // rpc calls (zeromq calls)
@@ -196,6 +205,19 @@ export async function initializeIpcRendererSide(): Promise<void> {
       }
       const { resolve, reject, fnName } = job;
 
+      if (job.timedOut) {
+        // The caller has given up already. For exit changes the daemon's own
+        // answer is the only record of why it failed (or that it worked).
+        if (LATE_REPLY_LOGGED_FNS.includes(fnName)) {
+          const answer = errorForDisplay || result || '(empty reply)';
+          appendToAppLogsOutsideRedux(
+            `Late reply from the daemon to ${fnName}: ${String(answer).slice(0, 300)}`
+          );
+        }
+        _removeJob(jobId);
+        return;
+      }
+
       if (errorForDisplay) {
         return reject(
           new Error(
@@ -313,6 +335,14 @@ function makeChannel(fnName: string) {
       _jobs[jobId].timer = setTimeout(() => {
         const logline = `IPC channel job ${jobId}: ${fnName} timed out at ${Date.now()}`;
         appendToAppLogsOutsideRedux(logline);
+        // keep the job briefly so a late reply can be reported, then drop it
+        // (it used to stay in the registry forever when no reply came)
+        _jobs[jobId].timedOut = true;
+        _jobs[jobId].timer = setTimeout(() => {
+          if (_jobs[jobId]) {
+            _removeJob(jobId);
+          }
+        }, LATE_REPLY_GRACE_MS);
         reject(new Error(logline));
       }, IPC_TIMEOUT_BY_FN[fnName] || IPC_UPDATE_TIMEOUT);
     });

@@ -4,9 +4,14 @@ import { useDispatch, useSelector } from 'react-redux';
 import { selectedTheme } from '../../../features/uiStatusSlice';
 import {
   selectAuthCodeFromUser,
-  selectExitNodeFromUser
+  selectExitNodeFromUser,
+  selectIsAddExitPending
 } from '../../../features/exitStatusSlice';
-import { turnExitOn, turnExitOff } from './PowerButtonActions';
+import {
+  cancelTurnExitOn,
+  turnExitOn,
+  turnExitOff
+} from './PowerButtonActions';
 import { useGlobalConnectingStatus } from '../../hooks/connectingStatus';
 import PowerOnDarkSvg from './PowerOnDarkSvg';
 import PowerOffDarkSvg from './PowerOffDarkSvg';
@@ -27,24 +32,31 @@ export const PowerButtonIcon = (): JSX.Element => {
   }, [connectingStatus])
   const authCodeFromUser = useSelector(selectAuthCodeFromUser);
   const exitNodeFromUser = useSelector(selectExitNodeFromUser);
+  const addExitPending = useSelector(selectIsAddExitPending);
   const setPowerStatus = () => {
+    if (connectingStatus === 'connecting') {
+      // Waiting for the daemon to reach the exit (can take over a minute for
+      // a slow one): a click gives up on it. Turning off is not cancellable.
+      if (addExitPending) {
+        void cancelTurnExitOn(dispatch);
+      }
+      return;
+    }
     if (
-      connectingStatus === 'connecting' ||
       connectingStatus === 'switching' ||
       connectingStatus === 'error-start-stop'
     ) {
       // a node switch owns the exit mapping until it settles
       return;
-    } else if (connectingStatus === 'error-add-exit' && exitNodeFromUser) {
-      turnExitOn(dispatch, exitNodeFromUser, authCodeFromUser);
     }
     if (connectingStatus === 'connected') {
-      // setPowerOn(false);
-      turnExitOff(dispatch);
-    } else {
-      // setPowerOn(true);
-      turnExitOn(dispatch, exitNodeFromUser, authCodeFromUser);
+      void turnExitOff(dispatch);
+      return;
     }
+    // disconnected, or retrying after 'error-add-exit'. Exactly one call:
+    // the error case used to call turnExitOn and then fall through to a
+    // second call, sending two addExit requests for one click.
+    void turnExitOn(dispatch, exitNodeFromUser, authCodeFromUser);
   }
   return (
     <>

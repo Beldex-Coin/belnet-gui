@@ -13,14 +13,11 @@ import { AboutModal } from './AboutModal';
 import { TitleBar } from './TitleBar';
 import { UploadInfo } from './UploadInfo';
 import { DownloadInfo } from './DownloadInfo';
-import {
-  useGlobalConnectingStatus
-} from '../hooks/connectingStatus';
+import { LiveWorldMapLayer } from './LiveWorldMap';
 import {
   selectChangeNodeScreenOpen,
   selectSettingsScreenOpen
 } from '../../features/uiStatusSlice';
-import AnimationDots from "../../../images/Animation_dots.svg";
 import BelnetLogo from '../../../images/Belnet.svg';
 
 const Container = styled.div`
@@ -39,17 +36,13 @@ const ConnectionInfo = styled.div`
 `;
 
 export const AppLayout = (): JSX.Element => {
-  const globalStatus = useGlobalConnectingStatus();
   const changeNodeOpen = useSelector(selectChangeNodeScreenOpen);
   const settingsOpen = useSelector(selectSettingsScreenOpen);
-  // the tunnel is nominally up while a swap is in flight, so keep the
-  // connected backdrop rather than flashing it off and on
-  const showConnectedBackdrop =
-    globalStatus === 'connected' || globalStatus === 'switching';
 
   return (
     <Container>
-      {showConnectedBackdrop && <img src={AnimationDots} style={{ position: 'absolute', top: '0%' }} width="auto" height="auto" />}
+      {/* live world map: device location / exit node location */}
+      <LiveWorldMapLayer />
       <TitleBar />
       <Stack
         padding="0px 25px 0 25px"

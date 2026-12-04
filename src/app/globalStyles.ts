@@ -106,10 +106,6 @@ export const GlobalStyle = createGlobalStyle<{ theme: DefaultTheme }>`
   }
 
   #root {
-    background-image: ${({ theme }) => theme.backgroundImage};
-    background-repeat: no-repeat;
-    background-position: center 0%;
-    background-attachment: fixed;
     height: 100%;
     overflow-x: hidden;
   }

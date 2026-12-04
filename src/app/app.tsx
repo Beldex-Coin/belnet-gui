@@ -126,6 +126,21 @@ const useSummaryStatusPolling = () => {
             `exitNode set by daemon: ${parsedStatus.exitNode || ''}`
           )
         );
+        // The exit went away without the user turning it off, switching or
+        // waiting on a turn-on (whose answer explains a failure itself).
+        const before = store.getState().exitStatus;
+        if (
+          before.exitNodeFromDaemon &&
+          !parsedStatus.exitNode &&
+          !before.exitLoading &&
+          !before.swapping
+        ) {
+          dispatch(
+            appendToApplogs(
+              `The daemon dropped exit ${before.exitNodeFromDaemon}: no longer connected`
+            )
+          );
+        }
       }
 
       if (hasExitAuthChange) {

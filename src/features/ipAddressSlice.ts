@@ -72,6 +72,11 @@ export interface IpAddressState {
    * published exit node list.
    */
   vpnCountry?: string;
+  /**
+   * Location of the VPN IP: where the exit node is when it is not in the
+   * published exit node list (live world map marker).
+   */
+  vpnLocation?: DeviceLocation;
 }
 
 const initialState: IpAddressState = {
@@ -80,7 +85,8 @@ const initialState: IpAddressState = {
   publicIpLoading: false,
   vpnIp: DEFAULT_VPN_IP,
   vpnIpLoading: false,
-  vpnCountry: undefined
+  vpnCountry: undefined,
+  vpnLocation: undefined
 };
 
 export const ipAddressSlice = createSlice({
@@ -105,21 +111,28 @@ export const ipAddressSlice = createSlice({
       if (action.payload) {
         // a new lookup means a new exit: the old country no longer applies
         state.vpnCountry = undefined;
+        state.vpnLocation = undefined;
       }
       return state;
     },
     setVpnIp(
       state,
-      action: PayloadAction<{ ip: string; country?: string }>
+      action: PayloadAction<{
+        ip: string;
+        country?: string;
+        location?: DeviceLocation;
+      }>
     ) {
       state.vpnIp = action.payload.ip;
       state.vpnCountry = action.payload.country;
+      state.vpnLocation = action.payload.location;
       state.vpnIpLoading = false;
       return state;
     },
     resetVpnIp(state) {
       state.vpnIp = DEFAULT_VPN_IP;
       state.vpnCountry = undefined;
+      state.vpnLocation = undefined;
       state.vpnIpLoading = false;
       return state;
     }

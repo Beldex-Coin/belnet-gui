@@ -4,6 +4,14 @@ import { RootState } from '../app/store';
 export interface ExitStatusState {
   // set to true when the user clicked. We must block other call while this is true
   exitLoading: boolean;
+  /**
+   * True from "turn on" until the daemon answers the addExit request.
+   * The daemon puts the exit in its exit map (and so in the status poll) as
+   * soon as the request arrives, BEFORE it has a path to the exit; if no path
+   * comes up it removes it again and answers "could not find exit". So the
+   * status poll alone must not flip the UI to "connected" while this is set.
+   */
+  addExitPending: boolean;
   // false until the first get_status gets resolved/fails
   initialLoadingFinished: boolean;
 
@@ -56,6 +64,7 @@ export interface ExitStatusState {
 const initialStatusState: ExitStatusState = {
   // default to true to let the user know we are fetching data on app load
   exitLoading: true,
+  addExitPending: false,
   initialLoadingFinished: false,
   exitNodeFromUser: undefined,
   exitAuthCodeFromUser: undefined,
@@ -77,6 +86,7 @@ export const exitStatusSlice = createSlice({
   reducers: {
     markExitIsTurningOn: (state) => {
       state.exitLoading = true;
+      state.addExitPending = true;
 
       state.exitNodeFromDaemon = undefined;
       state.exitAuthCodeFromDaemon = undefined;
@@ -84,10 +94,36 @@ export const exitStatusSlice = createSlice({
     },
     markExitIsTurningOff: (state) => {
       state.exitLoading = true;
+      state.addExitPending = false;
+      return state;
+    },
+    /**
+     * The daemon confirmed the exit ("OK: connected to <address>"), or the
+     * app gave up waiting while the daemon still has it mapped.
+     * `exitNode` is the address from the daemon's answer, when there is one.
+     */
+    markAddExitSucceeded: (
+      state,
+      action: PayloadAction<{ exitNode?: string } | undefined>
+    ) => {
+      state.addExitPending = false;
+      const exitNode = action.payload?.exitNode;
+      // the status poll's value wins; the answer only fills in a poll that has
+      // not caught up yet
+      if (exitNode && !state.exitNodeFromDaemon) {
+        state.exitNodeFromDaemon = exitNode;
+      }
+      // Without an address, and before the status poll has seen the exit,
+      // stay "connecting": the next poll that reports it settles the state
+      // (instead of flashing "disconnected" for a moment).
+      if (state.exitNodeFromDaemon) {
+        state.exitLoading = false;
+      }
       return state;
     },
     markExitFailedToLoad: (state) => {
       state.exitLoading = false;
+      state.addExitPending = false;
       state.exitNodeFromDaemon = undefined;
       state.exitAuthCodeFromDaemon = undefined;
       return state;
@@ -114,7 +150,9 @@ export const exitStatusSlice = createSlice({
         exitAuthCodeFromDaemon?: string;
       }>
     ) => {
-      state.exitLoading = false;
+      // while an addExit is unanswered the exit in the daemon's status is
+      // only requested, not working: keep showing "connecting"
+      state.exitLoading = state.addExitPending;
       state.exitNodeFromDaemon = action.payload.exitNodeFromDaemon;
       state.exitAuthCodeFromDaemon = action.payload.exitAuthCodeFromDaemon;
       return state;
@@ -204,6 +242,7 @@ export const exitStatusSlice = createSlice({
 export const {
   markExitIsTurningOn,
   markExitIsTurningOff,
+  markAddExitSucceeded,
   markExitFailedToLoad,
   markExitNodesFromDaemon,
   onUserExitNodeSet,
@@ -222,6 +261,11 @@ export const selectExitStatus = (state: RootState): ExitStatusState =>
 export const selectHasExitNodeEnabled = createSelector(
   selectExitStatus,
   (status) => Boolean(status.exitNodeFromDaemon)
+);
+
+export const selectIsAddExitPending = createSelector(
+  selectExitStatus,
+  (status) => status.addExitPending
 );
 
 export const selectHasExitNodeChangeLoading = createSelector(
