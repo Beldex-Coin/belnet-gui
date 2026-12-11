@@ -3,7 +3,7 @@ import { app, BrowserWindow, screen, Tray, session } from 'electron';
 import { initializeIpcNodeSide, logLineToAppSide } from './ipcNode';
 import { doStopBelnetProcess } from './belnetProcessManager';
 import { closeRpcConnection } from './belnetRpcCall';
-import { createTrayIcon } from './trayIcon';
+import { createTrayIcon, initializeTrayIpc } from './trayIcon';
 import { startAutoUpdate } from './autoUpdate';
 
 import { markShouldQuit, shouldQuit } from './windowState';
@@ -13,6 +13,8 @@ import { initializeSettingsIpc } from './settingsStore';
 // before any window exists: the renderer reads the settings synchronously
 // while its redux store is created
 initializeSettingsIpc();
+// the renderer reports its connection state for the tray menu
+initializeTrayIpc();
 
 let store: ElectronStore | undefined;
 const configScreenIndex = 'SCREEN_INDEX';
@@ -86,6 +88,11 @@ async function createWindow() {
      sandbox: false,
      devTools: false,
      webSecurity: true,
+     // Keep the status poll running at full rate while the window is hidden
+     // in the tray: Chromium otherwise throttles hidden windows' timers (to
+     // once a minute after 5 minutes), and the tray's Connect / Disconnect
+     // entry would show a stale state.
+     backgroundThrottling: false,
    },
     backgroundColor: '#fff',
     autoHideMenuBar: true,
@@ -96,6 +103,9 @@ async function createWindow() {
   ready = true;
 
   tray = createTrayIcon(getMainWindow);
+  // keep the tray's Show / Hide label right however the window changes
+  mainWindow.on('show', () => (tray as any)?.updateContextMenu());
+  mainWindow.on('hide', () => (tray as any)?.updateContextMenu());
 
   if (isDev) {
     mainWindow.loadURL(`http://localhost:4000`);

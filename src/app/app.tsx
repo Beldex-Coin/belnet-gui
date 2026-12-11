@@ -38,6 +38,7 @@ import { StatusErrorType } from '../../sharedIpc';
 import { useGlobalConnectingStatus } from './hooks/connectingStatus';
 import { useIpAddressTracking } from './hooks/ipAddressTracking';
 import { useAutoConnect } from './hooks/autoConnect';
+import { useTrayMenu } from './hooks/trayMenu';
 
 void initializeIpcRendererSide();
 
@@ -204,6 +205,7 @@ const App = () => {
   useSummaryStatusPolling();
   useIpAddressTracking();
   useAutoConnect();
+  useTrayMenu();
   return <AppLayout />;
 };
 

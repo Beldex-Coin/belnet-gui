@@ -38,5 +38,38 @@ export type PersistedSettings = {
   autoConnect?: boolean;
 };
 
+/**
+ * Direction: Renderer -> Main
+ * The renderer owns the connection state (redux); it reports it here whenever
+ * it changes so the tray menu can offer Connect / Disconnect.
+ */
+export const IPC_TRAY_STATE = 'tray-state';
+
+/**
+ * Direction: Main -> Renderer
+ * The user picked Connect / Disconnect / Cancel in the tray menu. The renderer
+ * runs the same actions as the power button.
+ */
+export const IPC_TRAY_ACTION = 'tray-action';
+
+export const TRAY_CONNECTION_STATES = [
+  'unavailable', // daemon not running, or it failed to start
+  'disconnected',
+  'connecting', // waiting on the daemon: can be cancelled
+  'disconnecting',
+  'switching',
+  'connected'
+] as const;
+export type TrayConnectionState = (typeof TRAY_CONNECTION_STATES)[number];
+
+export type TrayState = {
+  connection: TrayConnectionState;
+  // false when no exit node is selected yet: Connect then opens the window
+  hasExitNode: boolean;
+};
+
+export const TRAY_ACTIONS = ['connect', 'disconnect', 'cancel'] as const;
+export type TrayAction = (typeof TRAY_ACTIONS)[number];
+
 export const DEBUG_IPC_CALLS = true;
 export const DEBUG_IPC_CALLS_GET_STATUS = false;

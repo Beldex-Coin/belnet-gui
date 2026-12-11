@@ -9,7 +9,12 @@ import {
   IPC_CHANNEL_KEY,
   IPC_GLOBAL_ERROR,
   IPC_LOG_LINE,
-  StatusErrorType
+  IPC_TRAY_ACTION,
+  IPC_TRAY_STATE,
+  StatusErrorType,
+  TRAY_ACTIONS,
+  TrayAction,
+  TrayState
 } from '../../sharedIpc';
 import { appendToAppLogsOutsideRedux, setErrorOutsideRedux } from '../app/app';
 
@@ -156,6 +161,27 @@ export async function fetchIpInfo(): Promise<IpInfo> {
 /** Same as fetchIpInfo, address only. */
 export async function fetchIpAddress(): Promise<string> {
   return (await fetchIpInfo()).ip;
+}
+
+/** Tells the main process the connection state, for the tray menu. */
+export function sendTrayState(state: TrayState): void {
+  ipcRenderer.send(IPC_TRAY_STATE, state);
+}
+
+/**
+ * Calls `handler` when the user picks Connect / Disconnect / Cancel in the
+ * tray menu. Returns a function that removes the listener.
+ */
+export function onTrayAction(handler: (action: TrayAction) => void): () => void {
+  const listener = (_event: unknown, action: unknown) => {
+    if ((TRAY_ACTIONS as ReadonlyArray<unknown>).includes(action)) {
+      handler(action as TrayAction);
+    }
+  };
+  ipcRenderer.on(IPC_TRAY_ACTION, listener);
+  return () => {
+    ipcRenderer.removeListener(IPC_TRAY_ACTION, listener);
+  };
 }
 
 export async function setConfig(
