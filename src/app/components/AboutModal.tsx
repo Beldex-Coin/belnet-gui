@@ -1,73 +1,92 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 import React from 'react';
+import { shell } from 'electron';
 import { useSelector } from 'react-redux';
-import styled from 'styled-components';
-import {
-  closeAbout,
-  selectAboutOpen,
-  selectedTheme
-} from '../../features/uiStatusSlice';
+import styled, { useTheme } from 'styled-components';
+import { closeAbout, selectAboutOpen } from '../../features/uiStatusSlice';
 import { useAppDispatch } from '../hooks';
-import AboutCloseIconDark from '../../../images/about_close_dark.svg';
-import AboutCloseIconWhite from '../../../images/about_close_white.svg';
-const { shell } = require('electron');
+import { BackArrow } from './SettingsScreen';
 
 /**
- * The About BelNet bottom sheet. Opened from the Settings screen; rendered
- * at the app root so it sits above that screen.
+ * The About BelNet screen. Opened from the Settings screen and, like it, fills
+ * the window below the title bar; rendered at the app root so it sits above
+ * Settings, which it returns to when closed.
  */
 
-const ModalWrapper = styled.div`
+/* Same placement as the Settings and Change Node screens: just below the
+   title bar, which stays usable (drag, minimise, close) above the overlay. */
+const TITLE_BAR_OFFSET_PX = 46;
+
+const Screen = styled.div`
   position: fixed;
-  overflow: hidden;
-  padding: 0 25px;
-  background: ${(props) =>  props.theme.modalBg};
+  top: ${TITLE_BAR_OFFSET_PX}px;
   left: 0;
-  width: 421px;
-  height: 296px;
+  right: 0;
   bottom: 0;
   /* above the Settings screen it is opened from */
   z-index: 60;
-  border-top-left-radius: 20px;
-  border-top-right-radius: 20px;
-`;
-const ModalHeader = styled.div`
-  height: 70px;
-  padding: 18px 0;
   display: flex;
-  margin: 0;
-  flex-direction: row;
+  flex-direction: column;
+  background: ${(props) => props.theme.modalBg};
+  animation: aboutSlideUp 180ms ease-out;
+
+  @keyframes aboutSlideUp {
+    from {
+      transform: translateY(14px);
+      opacity: 0;
+    }
+    to {
+      transform: translateY(0);
+      opacity: 1;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+`;
+
+const Header = styled.div`
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 16px 20px 12px;
+  flex-shrink: 0;
+`;
+
+const BackButton = styled.button`
+  display: flex;
   align-items: center;
   justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: none;
+  background: transparent;
+  border-radius: 6px;
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: 2px solid ${(props) => props.theme.activePathColor};
+    outline-offset: 1px;
+  }
 `;
 
-const CloseBtn = styled.button`
-margin-left: auto;
-border: none;
-background: transparent;
-`;
-
-const ModalHeaderLabel = styled.div`
-  margin-left: auto;
-`;
-
-const ModalHeaderAboutLabel = styled.span`
-  font-size: 22px;
+const HeaderTitle = styled.span`
+  font-family: 'Poppins', sans-serif;
+  font-size: 18px;
   font-weight: 600;
-  font-family: 'Poppins', sans-serif;
-  color: ${(props) =>  props.theme.appLogContentColor};
+  color: ${(props) => props.theme.appLogContentColor};
 `;
 
-const ModalHeaderBelnetLabel = styled.span`
-  font-size: 22px;
+const HeaderBelnet = styled.span`
   font-weight: 700;
-  font-family: 'Poppins', sans-serif;
-  color: ${(props) =>  props.theme.aboutBelnetColor};
+  color: ${(props) => props.theme.aboutBelnetColor};
 `;
-const ModalBody = styled.div`
-  height: 226px;
-  overflow: hidden scroll;
-  padding-bottom: 25px;
+
+const Body = styled.div`
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 4px 25px 25px;
 `;
 
 const Para = styled.p`
@@ -114,28 +133,48 @@ letter-spacing: .75px;
 `;
 export const AboutModal = (): JSX.Element | null => {
   const isOpen = useSelector(selectAboutOpen);
-  const themeType = useSelector(selectedTheme);
+  const theme = useTheme();
   const dispatch = useAppDispatch();
 
-  const openExternalLink = (path: any) => {
-    shell.openExternal(path);
+  const openExternalLink = (path: string) => {
+    void shell.openExternal(path);
   };
+
+  React.useEffect(() => {
+    if (!isOpen) {
+      return undefined;
+    }
+    // Esc goes back to Settings only: caught before the Settings screen's own
+    // Esc handler, which would otherwise close Settings as well
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        dispatch(closeAbout());
+      }
+    };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, [isOpen, dispatch]);
 
   if (!isOpen) {
     return null;
   }
 
   return (
-    <ModalWrapper className='modal' role='dialog' aria-label='About BelNet'>
-        <ModalHeader className='modalHeader'>
-          <ModalHeaderLabel>
-            <ModalHeaderAboutLabel>About</ModalHeaderAboutLabel> <ModalHeaderBelnetLabel>BelNet</ModalHeaderBelnetLabel>
-          </ModalHeaderLabel>
-          <CloseBtn aria-label='Close' onClick={() => dispatch(closeAbout())}>
-          {themeType === 'light' ? <img src={AboutCloseIconWhite} alt="" /> : <img src={AboutCloseIconDark} alt="" />}
-          </CloseBtn>
-        </ModalHeader>
-        <ModalBody className='modalBody'>
+    <Screen role="dialog" aria-label="About BelNet">
+      <Header>
+        <BackButton
+          type="button"
+          onClick={() => dispatch(closeAbout())}
+          aria-label="Back"
+        >
+          <BackArrow color={theme.appLogContentColor} />
+        </BackButton>
+        <HeaderTitle>
+          About <HeaderBelnet>BelNet</HeaderBelnet>
+        </HeaderTitle>
+      </Header>
+        <Body>
           <Para>
             BelNet is a decentralized VPN service built on top of the Beldex Network. The BelNet dVPN utilizes Beldex masternodes to route your connection.
           </Para>
@@ -148,7 +187,7 @@ export const AboutModal = (): JSX.Element | null => {
           <Para>BelNet has several uses and chief among them are,</Para>
           <ListContainer>
             <List>
-              <ListHeading>Unblockching content:</ListHeading> Certain websites may be blocked in your region. BelNet can be used to unblock these websites. For example, a streaming platform may be restricted in your region. With BelNet, you can unblock this website, pay for the streaming service and enjoy watching the content that you love!
+              <ListHeading>Unblocking content:</ListHeading> Certain websites may be blocked in your region. BelNet can be used to unblock these websites. For example, a streaming platform may be restricted in your region. With BelNet, you can unblock this website, pay for the streaming service and enjoy watching the content that you love!
             </List>
             <br/>
             <List>
@@ -186,7 +225,7 @@ export const AboutModal = (): JSX.Element | null => {
           <br/>
           <Para>Below is a sample MNApp that you can access by enabling BelNet:</Para>
           <br/>
-          <Para><Anchor onClick={() => openExternalLink("http://675wmqqbzg6nqs688e1n3bti6ter4kt5q4u5bs1c4quutpnyxsxy.bdx")}>http://675wmqqbzg6nqs688e1n3bti6ter4kt5q4u5bs1c4quutpnyxsxy.bdx/</Anchor></Para>
+          <Para><Anchor onClick={() => openExternalLink("http://belnet.bdx/")}>http://belnet.bdx/</Anchor></Para>
           <br/>
           <Heading>What are BNS Names?</Heading>
           <Para>BNS stands for Beldex Name Service. BNS names are human readable domain names on BelNet. BNS is a censorship-free, decentralized, unstoppable domain name service. </Para>
@@ -202,7 +241,7 @@ export const AboutModal = (): JSX.Element | null => {
           <Heading>Credits:</Heading>
           <Para>BelNet uses several protocols that were designed by the open source projects Tor, I2P, and Lokinet.</Para>
           <br/>
-        </ModalBody>
-    </ModalWrapper>
+        </Body>
+    </Screen>
   );
 };

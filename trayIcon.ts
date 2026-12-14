@@ -67,7 +67,7 @@ const sendTrayAction = (action: TrayAction): void => {
   mainWindow.webContents.send(IPC_TRAY_ACTION, action);
 };
 
-/** The first menu entry, Proton VPN style: what a click would do now. */
+/** The first menu entry, VPN style: what a click would do now. */
 const connectionMenuItem = (): MenuItemConstructorOptions => {
   switch (trayState.connection) {
     case 'connected':
@@ -179,7 +179,7 @@ export function createTrayIcon(
     // context menu, since the 'click' event may not work on all platforms.
     // For details please refer to:
     // https://github.com/electron/electron/blob/master/docs/api/tray.md.
-    // Layout follows Proton VPN: connection action, Show/Hide, Quit.
+    // Layout follows VPN: connection action, Show/Hide, Quit.
     trayContextMenu = Menu.buildFromTemplate([
       connectionMenuItem(),
       { type: 'separator' },

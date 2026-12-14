@@ -170,9 +170,11 @@ const IP_ONLY_PROVIDER: IpProvider = {
 };
 
 // geo providers in parallel, then the IP-only one:
-// 6s + 4s stays under the renderer's 12s fetchIpAddress timeout
-const GEO_LOOKUP_TIMEOUT_MS = 6000;
-const IP_ONLY_LOOKUP_TIMEOUT_MS = 4000;
+// Through an exit a round trip is ~0.75s (measured), and one lookup needs about
+// four of them (TCP, TLS, request): ~2.3s on a good path, past 6s on a slow
+// one. 10s + 8s stays under the renderer's 20s fetchIpAddress timeout.
+const GEO_LOOKUP_TIMEOUT_MS = 10000;
+const IP_ONLY_LOOKUP_TIMEOUT_MS = 8000;
 const IP_LOOKUP_MAX_BODY_BYTES = 64 * 1024;
 
 const getJson = (url: string, timeoutMs: number): Promise<any> =>
@@ -221,6 +223,14 @@ const getJson = (url: string, timeoutMs: number): Promise<any> =>
         res.on('error', reject);
       }
     );
+    // `timeout` above only fires after timeoutMs with no bytes at all: a slow
+    // TLS handshake or a trickling reply over the exit could run on past the
+    // renderer's 20s fetchIpAddress timeout. This caps the whole request.
+    const deadline = setTimeout(
+      () => req.destroy(new Error('timed out')),
+      timeoutMs
+    );
+    req.on('close', () => clearTimeout(deadline));
     req.on('timeout', () => req.destroy(new Error('timed out')));
     req.on('error', reject);
   });

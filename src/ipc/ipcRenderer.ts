@@ -33,9 +33,9 @@ const IPC_TIMEOUT_BY_FN: Record<string, number> = {
   // Must stay below the main-process JOB_TTL_MS or the reply gets swept
   // before it lands.
   addExit: 90000,
-  // geo providers in parallel (6s), then an IP-only provider (4s), in the
-  // main process
-  fetchIpAddress: 12000
+  // geo providers in parallel (10s), then an IP-only provider (8s), in the
+  // main process; lookups through an exit take a few seconds each
+  fetchIpAddress: 20000
 };
 
 // How long a timed-out job waits for a late reply before it is dropped. The
